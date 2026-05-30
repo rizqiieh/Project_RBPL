@@ -79,7 +79,7 @@ if ($query_produk) {
                 <div class="bg-white rounded-3xl p-4 border border-gray-100 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
                     <div>
                         <div class="h-44 bg-[#FAF0E6]/30 rounded-2xl flex items-center justify-center mb-4 border border-orange-100/50">
-                            <span class="text-[#8B4513]/30 font-bold text-4xl">🎁</span>
+                            <span class="text-[#8B4513]/30 font-bold text-4xl"></span>
                         </div>
                         <span class="text-[9px] font-bold bg-[#FAF0E6] text-[#8B4513] px-2.5 py-1 rounded-full uppercase"><?= htmlspecialchars($produk['kategori'] ?? 'Kado'); ?></span>
                         <h3 class="font-bold text-gray-800 text-sm mt-2"><?= htmlspecialchars($produk['nama_produk']); ?></h3>

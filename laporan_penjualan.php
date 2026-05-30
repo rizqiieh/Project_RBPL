@@ -12,38 +12,53 @@ $role = $_SESSION['role'];
 $username = $_SESSION['username'];
 
 // Menangani Filter Tanggal (Default: 30 hari terakhir)
-$tgl_mulai = isset($_GET['tgl_mulai']) ? $_GET['tgl_mulai'] : date('Y-m-d', strtotime('-30 days'));
-$tgl_selesai = isset($_GET['tgl_selesai']) ? $_GET['tgl_selesai'] : date('Y-m-d');
+$tgl_mulai = isset($_GET['tgl_mulai']) ? mysqli_real_escape_string($conn, $_GET['tgl_mulai']) : date('Y-m-d', strtotime('-30 days'));
+$tgl_selesai = isset($_GET['tgl_selesai']) ? mysqli_real_escape_string($conn, $_GET['tgl_selesai']) : date('Y-m-d');
 
 // Query ambil data asli dari database
 $query_sales = mysqli_query($conn, "SELECT * FROM pesanan WHERE tanggal BETWEEN '$tgl_mulai' AND '$tgl_selesai' ORDER BY tanggal DESC");
 
-// Fallback Mock Data jika database kosong/belum ada tabelnya agar tidak error saat demo
-$is_mock = false;
-if (!$query_sales || mysqli_num_rows($query_sales) == 0) {
-    $is_mock = true;
-    $pesanan_data = [
-        ['id' => 101, 'nama_penerima' => 'Ahmad Fauzi', 'tanggal' => '2026-05-25', 'total_harga' => 150000, 'status' => 'Selesai', 'metode' => 'Transfer Bank'],
-        ['id' => 102, 'nama_penerima' => 'Siti Aminah', 'tanggal' => '2026-05-24', 'total_harga' => 320000, 'status' => 'Selesai', 'metode' => 'E-Wallet'],
-        ['id' => 103, 'nama_penerima' => 'Budi Santoso', 'tanggal' => '2026-05-22', 'total_harga' => 95000, 'status' => 'Selesai', 'metode' => 'COD'],
-        ['id' => 104, 'nama_penerima' => 'Dewi Lestari', 'tanggal' => '2026-05-20', 'total_harga' => 450000, 'status' => 'Selesai', 'metode' => 'Transfer Bank'],
-        ['id' => 105, 'nama_penerima' => 'Rian Hidayat', 'tanggal' => '2026-05-18', 'total_harga' => 180000, 'status' => 'Selesai', 'metode' => 'E-Wallet']
-    ];
-    $total_pendapatan = 1195000;
-    $total_transaksi = count($pesanan_data);
-    $rata_rata = $total_pendapatan / $total_transaksi;
-} else {
-    // Hitung statistik dari database asli
-    $total_pendapatan = 0;
-    $total_transaksi = 0;
-    $pesanan_data = [];
+// Variabel untuk Statistik Dinamis
+$pesanan_data = [];
+$total_pendapatan = 0;
+$total_transaksi = 0;
+
+// Variabel penampung untuk menghitung Metode Pembayaran Dinamis
+$metode_count = [
+    'Transfer Bank' => 0,
+    'Gopay' => 0,
+    'Shopee Pay' => 0,
+    'COD' => 0
+];
+
+if ($query_sales && mysqli_num_rows($query_sales) > 0) {
     while ($row = mysqli_fetch_assoc($query_sales)) {
         $pesanan_data[] = $row;
+        
+        // Kita hitung semua pesanan sebagai transaksi (kecuali jika kamu ingin memfilter hanya yang 'Selesai')
         $total_pendapatan += $row['total_harga'];
         $total_transaksi++;
+        
+        // Menghitung frekuensi metode pembayaran
+        $metode = $row['metode'] ?? 'Lainnya';
+        if (isset($metode_count[$metode])) {
+            $metode_count[$metode]++;
+        } elseif ($metode == 'Bank Transfer') {
+            $metode_count['Transfer Bank']++; // Normalisasi nama jika berbeda di DB
+        } else {
+            // Jika ada metode di luar list
+            $metode_count[$metode] = 1;
+        }
     }
-    $rata_rata = $total_transaksi > 0 ? $total_pendapatan / $total_transaksi : 0;
 }
+
+// Menghitung Rata-rata dan Persentase Metode Pembayaran
+$rata_rata = $total_transaksi > 0 ? $total_pendapatan / $total_transaksi : 0;
+
+$persen_transfer = $total_transaksi > 0 ? round(($metode_count['Transfer Bank'] / $total_transaksi) * 100) : 0;
+$persen_gopay = $total_transaksi > 0 ? round(($metode_count['Gopay'] / $total_transaksi) * 100) : 0;
+$persen_cod = $total_transaksi > 0 ? round(($metode_count['COD'] / $total_transaksi) * 100) : 0;
+$persen_shopee = $total_transaksi > 0 ? round(($metode_count['Shopee Pay'] / $total_transaksi) * 100) : 0;
 ?>
 
 <!DOCTYPE html>
@@ -96,11 +111,11 @@ if (!$query_sales || mysqli_num_rows($query_sales) == 0) {
                 <form method="GET" class="flex flex-col md:flex-row items-end gap-4">
                     <div class="flex-1 w-full">
                         <label class="block text-[10px] text-gray-400 font-bold uppercase mb-1.5 tracking-wider">Tanggal Mulai</label>
-                        <input type="date" name="tgl_mulai" value="<?= $tgl_mulai; ?>" class="w-full p-2.5 bg-[#FAF9F6] border border-gray-100 rounded-xl text-xs focus:ring-1 focus:ring-[#8B4513] focus:outline-none">
+                        <input type="date" name="tgl_mulai" value="<?= htmlspecialchars($tgl_mulai); ?>" class="w-full p-2.5 bg-[#FAF9F6] border border-gray-100 rounded-xl text-xs focus:ring-1 focus:ring-[#8B4513] focus:outline-none">
                     </div>
                     <div class="flex-1 w-full">
                         <label class="block text-[10px] text-gray-400 font-bold uppercase mb-1.5 tracking-wider">Tanggal Selesai</label>
-                        <input type="date" name="tgl_selesai" value="<?= $tgl_selesai; ?>" class="w-full p-2.5 bg-[#FAF9F6] border border-gray-100 rounded-xl text-xs focus:ring-1 focus:ring-[#8B4513] focus:outline-none">
+                        <input type="date" name="tgl_selesai" value="<?= htmlspecialchars($tgl_selesai); ?>" class="w-full p-2.5 bg-[#FAF9F6] border border-gray-100 rounded-xl text-xs focus:ring-1 focus:ring-[#8B4513] focus:outline-none">
                     </div>
                     <button type="submit" class="w-full md:w-auto px-6 py-2.5 bg-[#8B4513] text-white font-bold text-xs rounded-xl hover:bg-[#70360F] transition-colors">
                         Terapkan Filter
@@ -113,12 +128,12 @@ if (!$query_sales || mysqli_num_rows($query_sales) == 0) {
                 <div class="bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
                     <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">Total Pendapatan</p>
                     <h2 class="text-2xl font-black text-[#8B4513]">Rp <?= number_format($total_pendapatan, 0, ',', '.'); ?></h2>
-                    <span class="text-[9px] text-green-500 font-semibold">↑ 12% dari bulan lalu</span>
+                    <span class="text-[9px] text-gray-400 font-semibold">Berdasarkan filter tanggal aktif</span>
                 </div>
                 <div class="bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
                     <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">Jumlah Transaksi</p>
                     <h2 class="text-2xl font-black text-gray-800"><?= $total_transaksi; ?> Pesanan</h2>
-                    <span class="text-[9px] text-gray-400">Berdasarkan filter tanggal aktif</span>
+                    <span class="text-[9px] text-gray-400">Total pesanan riil</span>
                 </div>
                 <div class="bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
                     <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">Rata-Rata Belanja</p>
@@ -127,82 +142,106 @@ if (!$query_sales || mysqli_num_rows($query_sales) == 0) {
                 </div>
             </div>
 
-            <!-- Tampilan Notifikasi jika memakai Mock Data untuk demo -->
-            <?php if ($is_mock): ?>
-                <div id="filter-section" class="bg-orange-50 border border-orange-100 p-4 rounded-2xl mb-8 flex items-center gap-3">
-                    <span class="text-orange-500 text-lg">💡</span>
-                    <p class="text-[11px] text-orange-700 font-medium">Mode Simulasi Aktif: Menampilkan data laporan sampel (Mock Data) karena belum ada pesanan dalam rentang tanggal ini di database kamu.</p>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+                <!-- Grafik Ringkas Visual Pembayaran Terpopuler -->
+                <div class="lg:col-span-1 bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
+                    <h3 class="text-sm font-bold text-gray-800 mb-4">Statistik Metode Bayar</h3>
+                    <div class="space-y-4">
+                        <!-- Transfer Bank -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="font-medium text-gray-600">Transfer Bank</span>
+                                <span class="font-bold text-gray-800"><?= $persen_transfer; ?>%</span>
+                            </div>
+                            <div class="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
+                                <div class="bg-[#8B4513] h-full rounded-full transition-all duration-1000" style="width: <?= $persen_transfer; ?>%"></div>
+                            </div>
+                        </div>
+                        <!-- Gopay -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="font-medium text-gray-600">Gopay</span>
+                                <span class="font-bold text-gray-800"><?= $persen_gopay; ?>%</span>
+                            </div>
+                            <div class="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
+                                <div class="bg-[#1E3A8A] h-full rounded-full transition-all duration-1000" style="width: <?= $persen_gopay; ?>%"></div>
+                            </div>
+                        </div>
+                        <!-- Shopee Pay -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="font-medium text-gray-600">Shopee Pay</span>
+                                <span class="font-bold text-gray-800"><?= $persen_shopee; ?>%</span>
+                            </div>
+                            <div class="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
+                                <div class="bg-orange-500 h-full rounded-full transition-all duration-1000" style="width: <?= $persen_shopee; ?>%"></div>
+                            </div>
+                        </div>
+                        <!-- COD -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="font-medium text-gray-600">COD (Di Tempat)</span>
+                                <span class="font-bold text-gray-800"><?= $persen_cod; ?>%</span>
+                            </div>
+                            <div class="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
+                                <div class="bg-green-600 h-full rounded-full transition-all duration-1000" style="width: <?= $persen_cod; ?>%"></div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-            <?php endif; ?>
 
-            <!-- Grafik Ringkas / Struktur Visual Pembayaran Terpopuler -->
-            <div class="bg-white p-6 rounded-3xl shadow-sm border border-gray-100 mb-8">
-                <h3 class="text-sm font-bold text-gray-800 mb-4">Metode Pembayaran Terpopuler</h3>
-                <div class="space-y-3">
-                    <div>
-                        <div class="flex justify-between text-xs mb-1">
-                            <span class="font-medium text-gray-600">Transfer Bank</span>
-                            <span class="font-bold text-gray-800">55%</span>
-                        </div>
-                        <div class="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
-                            <div class="bg-[#8B4513] h-full rounded-full" style="width: 55%"></div>
-                        </div>
+                <!-- Tabel Transaksi Detail -->
+                <div class="lg:col-span-2 bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div class="p-5 border-b">
+                        <h3 class="text-sm font-bold text-gray-800">Rincian Transaksi Penjualan</h3>
                     </div>
-                    <div>
-                        <div class="flex justify-between text-xs mb-1">
-                            <span class="font-medium text-gray-600">E-Wallet (OVO/Dana)</span>
-                            <span class="font-bold text-gray-800">30%</span>
-                        </div>
-                        <div class="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
-                            <div class="bg-[#1E3A8A] h-full rounded-full" style="width: 30%"></div>
-                        </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs text-gray-500">
+                            <thead class="text-[10px] text-gray-400 uppercase bg-[#FAF9F6]">
+                                <tr>
+                                    <th class="p-4">ID Order</th>
+                                    <th class="p-4">Nama Pelanggan</th>
+                                    <th class="p-4">Tanggal</th>
+                                    <th class="p-4">Metode</th>
+                                    <th class="p-4">Total Bayar</th>
+                                    <th class="p-4">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-50">
+                                <?php if (count($pesanan_data) > 0): ?>
+                                    <?php foreach ($pesanan_data as $row): ?>
+                                    <tr class="hover:bg-[#FAF9F6]/50 transition-colors">
+                                        <td class="p-4 font-bold text-gray-700">#<?= htmlspecialchars($row['id']); ?></td>
+                                        <td class="p-4 font-medium text-gray-800"><?= htmlspecialchars($row['nama_penerima']); ?></td>
+                                        <td class="p-4"><?= date('d M Y', strtotime($row['tanggal'])); ?></td>
+                                        <td class="p-4 text-gray-600"><?= htmlspecialchars($row['metode'] ?? '-'); ?></td>
+                                        <td class="p-4 font-bold text-[#8B4513]">Rp <?= number_format($row['total_harga'], 0, ',', '.'); ?></td>
+                                        <td class="p-4">
+                                            <?php 
+                                            // Pengaturan Warna Dinamis berdasarkan Status Pesanan
+                                            $status = $row['status'] ?? '';
+                                            $bg_color = "bg-gray-50"; $text_color = "text-gray-600";
+                                            if (strpos($status, 'Menunggu Pembayaran') !== false) { $bg_color = "bg-red-50"; $text_color = "text-red-500"; }
+                                            elseif (strpos($status, 'Verifikasi') !== false) { $bg_color = "bg-blue-50"; $text_color = "text-blue-600"; }
+                                            elseif (strpos($status, 'Diproses') !== false || strpos($status, 'Produksi') !== false) { $bg_color = "bg-amber-50"; $text_color = "text-amber-600"; }
+                                            elseif (strpos($status, 'Selesai') !== false || strpos($status, 'Terkirim') !== false) { $bg_color = "bg-green-50"; $text_color = "text-green-600"; }
+                                            ?>
+                                            <span class="px-2.5 py-1 text-[9px] font-bold <?= $bg_color . ' ' . $text_color; ?> rounded-full uppercase text-center block max-w-max">
+                                                <?= htmlspecialchars($status); ?>
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                <?php else: ?>
+                                    <tr>
+                                        <td colspan="6" class="p-8 text-center text-gray-400">
+                                            Belum ada data transaksi pada rentang tanggal tersebut.
+                                        </td>
+                                    </tr>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
                     </div>
-                    <div>
-                        <div class="flex justify-between text-xs mb-1">
-                            <span class="font-medium text-gray-600">COD (Bayar di Tempat)</span>
-                            <span class="font-bold text-gray-800">15%</span>
-                        </div>
-                        <div class="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
-                            <div class="bg-gray-400 h-full rounded-full" style="width: 15%"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Tabel Transaksi Detail -->
-            <div class="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
-                <div class="p-5 border-b">
-                    <h3 class="text-sm font-bold text-gray-800">Rincian Transaksi Penjualan</h3>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs text-gray-500">
-                        <thead class="text-[10px] text-gray-400 uppercase bg-[#FAF9F6]">
-                            <tr>
-                                <th class="p-4">ID Order</th>
-                                <th class="p-4">Nama Pelanggan</th>
-                                <th class="p-4">Tanggal</th>
-                                <th class="p-4">Metode</th>
-                                <th class="p-4">Total Bayar</th>
-                                <th class="p-4">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-50">
-                            <?php foreach ($pesanan_data as $row): ?>
-                            <tr class="hover:bg-[#FAF9F6]/50 transition-colors">
-                                <td class="p-4 font-bold text-gray-700">#<?= $row['id']; ?></td>
-                                <td class="p-4 font-medium text-gray-800"><?= htmlspecialchars($row['nama_penerima']); ?></td>
-                                <td class="p-4"><?= date('d M Y', strtotime($row['tanggal'])); ?></td>
-                                <td class="p-4 text-gray-600"><?= isset($row['metode']) ? $row['metode'] : 'Transfer Bank'; ?></td>
-                                <td class="p-4 font-bold text-[#8B4513]">Rp <?= number_format($row['total_harga'], 0, ',', '.'); ?></td>
-                                <td class="p-4">
-                                    <span class="px-2.5 py-1 text-[9px] font-bold bg-green-50 text-green-600 rounded-full uppercase">
-                                        <?= htmlspecialchars($row['status']); ?>
-                                    </span>
-                                </td>
-                            </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
                 </div>
             </div>
         </main>

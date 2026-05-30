@@ -11,10 +11,52 @@ if (!isset($_SESSION['status']) || $_SESSION['status'] != "login" || $_SESSION['
 $role = $_SESSION['role'];
 $username = $_SESSION['username'];
 
-// Ambil rating dari database jika tabel evaluasi sudah ada
-$query_rating = mysqli_query($conn, "SELECT * FROM ulasan ORDER BY id DESC");
+// MUSNAHKAN DATA HANTU (Mock Data)
+if (isset($_SESSION['mock_ulasan'])) {
+    unset($_SESSION['mock_ulasan']);
+}
 
-// --- SOLUSI: Definisikan data evaluasi tim di luar block IF agar selalu terbaca dan tidak menimbulkan warning ---
+// PROSES PENYIMPANAN BALASAN KE DATABASE NYATA
+if (isset($_POST['kirim_balasan'])) {
+    $id_ulasan = mysqli_real_escape_string($conn, $_POST['id_ulasan']);
+    $balasan_teks = mysqli_real_escape_string($conn, $_POST['isi_balasan']);
+
+    // Jalankan query update ke tabel ulasan
+    $update = mysqli_query($conn, "UPDATE ulasan SET balasan = '$balasan_teks' WHERE id = '$id_ulasan'");
+    
+    if ($update) {
+        header("Location: evaluasi.php?pesan=balasan_sukses");
+    } else {
+        header("Location: evaluasi.php?pesan=db_error");
+    }
+    exit();
+}
+
+// AMBIL DATA ULASAN DARI DATABASE
+$query_rating = mysqli_query($conn, "SELECT * FROM ulasan ORDER BY id DESC");
+$rating_data = [];
+$total_bintang = 0;
+$jumlah_ulasan = 0;
+
+if ($query_rating && mysqli_num_rows($query_rating) > 0) {
+    while ($row = mysqli_fetch_assoc($query_rating)) {
+        $rating_data[] = [
+            'id' => $row['id'],
+            'pelanggan' => isset($row['nama_pelanggan']) ? $row['nama_pelanggan'] : 'Pelanggan',
+            'tanggal' => isset($row['tanggal']) ? $row['tanggal'] : date('Y-m-d'),
+            'bintang' => isset($row['rating']) ? (int)$row['rating'] : 5,
+            'komentar' => isset($row['ulasan']) ? $row['ulasan'] : '',
+            'balasan' => isset($row['balasan']) ? $row['balasan'] : ''
+        ];
+        $total_bintang += isset($row['rating']) ? (int)$row['rating'] : 0;
+        $jumlah_ulasan++;
+    }
+}
+
+// Hitung Rata-Rata Rating Dinamis
+$rata_rata_rating = $jumlah_ulasan > 0 ? number_format($total_bintang / $jumlah_ulasan, 1) : '0.0';
+
+// --- DATA STATIS KINERJA TIM (Karena tidak ada tabel khusus untuk ini) ---
 $produksi_eval = [
     ['nama' => 'Sri Utami (Produksi 1)', 'selesai' => 28, 'kecepatan' => 'Sangat Cepat', 'error_rate' => '0%'],
     ['nama' => 'Bambang (Produksi 2)', 'selesai' => 22, 'kecepatan' => 'Cepat', 'error_rate' => '4%']
@@ -24,96 +66,6 @@ $kurir_eval = [
     ['nama' => 'Wahyu (Kurir Internal)', 'pengiriman' => 18, 'rating_avg' => '4.8/5.0', 'on_time' => '100%'],
     ['nama' => 'JNE / J&T Express', 'pengiriman' => 15, 'rating_avg' => '4.2/5.0', 'on_time' => '85%']
 ];
-
-// Deteksi apakah kita menggunakan data simulasi (Mock Data) untuk ulasan pelanggan
-$is_mock = false;
-if (!$query_rating || mysqli_num_rows($query_rating) == 0) {
-    $is_mock = true;
-    
-    // Inisialisasi data simulasi di session agar balasan bisa disimpan sementara saat demo
-    if (!isset($_SESSION['mock_ulasan'])) {
-        $_SESSION['mock_ulasan'] = [
-            [
-                'id' => 1, 
-                'pelanggan' => 'Syafira Putri', 
-                'tanggal' => '2026-05-25', 
-                'bintang' => 5, 
-                'komentar' => 'Suka banget sama bungkus kadonya, rapi dan elegan banget! Sangat direkomendasikan.',
-                'balasan' => ''
-            ],
-            [
-                'id' => 2, 
-                'pelanggan' => 'Reza Fahlevi', 
-                'tanggal' => '2026-05-23', 
-                'bintang' => 4, 
-                'komentar' => 'Isian box kado lengkap, pengerjaan cepat. Cuma kurirnya agak sore kirimnya.',
-                'balasan' => 'Terima kasih banyak Mas Reza atas ulasan dan masukannya! Kami akan segera mengevaluasi tim pengiriman agar dapat mengantar kado lebih awal ke depannya.'
-            ],
-            [
-                'id' => 3, 
-                'pelanggan' => 'Mega Utami', 
-                'tanggal' => '2026-05-21', 
-                'bintang' => 5, 
-                'komentar' => 'Fast respon adminnya ramah banget. Sukses terus The Gift By Tia!',
-                'balasan' => ''
-            ],
-            [
-                'id' => 4, 
-                'pelanggan' => 'Andika Prasetya', 
-                'tanggal' => '2026-05-18', 
-                'bintang' => 3, 
-                'komentar' => 'Kertas kado luar ada sobek dikit di ujungnya, tapi dalamnya aman. Semoga bisa ditingkatkan.',
-                'balasan' => ''
-            ]
-        ];
-    }
-    $rating_data = $_SESSION['mock_ulasan'];
-} else {
-    // Jika menggunakan database asli, kita parsing datanya
-    $rating_data = [];
-    while ($row = mysqli_fetch_assoc($query_rating)) {
-        $rating_data[] = [
-            'id' => $row['id'],
-            'pelanggan' => $row['nama_pelanggan'],
-            'tanggal' => $row['tanggal'],
-            'bintang' => $row['rating'],
-            'komentar' => $row['ulasan'],
-            'balasan' => isset($row['balasan']) ? $row['balasan'] : ''
-        ];
-    }
-}
-
-// PROSES PENYIMPANAN BALASAN (Form Handlers)
-if (isset($_POST['kirim_balasan'])) {
-    $id_ulasan = $_POST['id_ulasan'];
-    $balasan_teks = $_POST['isi_balasan'];
-
-    if ($is_mock) {
-        // Simpan balasan ke dalam session simulasi
-        foreach ($_SESSION['mock_ulasan'] as &$ulasan) {
-            if ($ulasan['id'] == $id_ulasan) {
-                $ulasan['balasan'] = $balasan_teks;
-                break;
-            }
-        }
-        header("Location: evaluasi.php?pesan=balasan_sukses");
-        exit();
-    } else {
-        // Simpan ke database nyata (Membutuhkan kolom 'balasan' pada tabel 'ulasan')
-        $balasan_db = mysqli_real_escape_string($conn, $balasan_teks);
-        $id_db = mysqli_real_escape_string($conn, $id_ulasan);
-        
-        // Jalankan query update
-        $update = mysqli_query($conn, "UPDATE ulasan SET balasan = '$balasan_db' WHERE id = '$id_db'");
-        if ($update) {
-            header("Location: evaluasi.php?pesan=balasan_sukses");
-        } else {
-            // Jika kolom balasan belum dibuat di DB, kita buat alert/pesan error yang aman
-            header("Location: evaluasi.php?pesan=db_error");
-        }
-        exit();
-    }
-}
 ?>
 
 <!DOCTYPE html>
@@ -158,15 +110,7 @@ if (isset($_POST['kirim_balasan'])) {
             <?php if (isset($_GET['pesan']) && $_GET['pesan'] == 'db_error'): ?>
                 <div class="bg-red-50 border border-red-100 p-4 rounded-2xl mb-8 flex items-center gap-3">
                     <span class="text-red-500 text-lg">⚠️</span>
-                    <p class="text-[11px] text-red-700 font-bold">Gagal menyimpan ke database! Pastikan kolom 'balasan' (VARCHAR/TEXT) sudah kamu tambahkan di tabel 'ulasan' phpMyAdmin.</p>
-                </div>
-            <?php endif; ?>
-
-            <!-- Tampilan Notifikasi jika memakai Mock Data untuk demo -->
-            <?php if ($is_mock): ?>
-                <div class="bg-blue-50 border border-blue-100 p-4 rounded-2xl mb-8 flex items-center gap-3">
-                    <span class="text-blue-500 text-lg">💡</span>
-                    <p class="text-[11px] text-blue-700 font-medium">Mode Simulasi Aktif: Menampilkan data statistik kinerja & ulasan sampel karena database ulasan kamu belum dikonfigurasi.</p>
+                    <p class="text-[11px] text-red-700 font-bold">Gagal menyimpan ke database! Pastikan kolom 'balasan' sudah kamu tambahkan di tabel 'ulasan' phpMyAdmin.</p>
                 </div>
             <?php endif; ?>
 
@@ -174,9 +118,10 @@ if (isset($_POST['kirim_balasan'])) {
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
                 <div class="bg-white p-6 rounded-3xl shadow-sm border border-gray-100 text-center">
                     <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-2">Rata-Rata Kepuasan</p>
-                    <h2 class="text-3xl font-black text-[#8B4513]">4.7 <span class="text-lg font-normal text-gray-400">/ 5.0</span></h2>
+                    <h2 class="text-3xl font-black text-[#8B4513]"><?= $rata_rata_rating; ?> <span class="text-lg font-normal text-gray-400">/ 5.0</span></h2>
                     <div class="flex justify-center gap-1 mt-2 text-yellow-400">
-                        ★★★★★
+                        <!-- Menampilkan Bintang Dinamis -->
+                        <?= str_repeat('★', round($rata_rata_rating)) . str_repeat('☆', 5 - round($rata_rata_rating)); ?>
                     </div>
                 </div>
                 <div class="bg-white p-6 rounded-3xl shadow-sm border border-gray-100 text-center">
@@ -243,44 +188,52 @@ if (isset($_POST['kirim_balasan'])) {
                 </div>
                 
                 <div class="p-5 space-y-6">
-                    <?php foreach($rating_data as $ulasan): ?>
-                        <div class="p-5 bg-white rounded-2xl border-l-4 border-[#8B4513] shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4">
-                            
-                            <!-- Header Ulasan -->
-                            <div class="flex justify-between items-start">
-                                <div>
-                                    <h4 class="font-bold text-sm text-gray-800"><?= htmlspecialchars($ulasan['pelanggan']); ?></h4>
-                                    <span class="text-[9px] text-gray-400"><?= date('d M Y', strtotime($ulasan['tanggal'])); ?></span>
-                                </div>
-                                <div class="text-yellow-400 text-xs tracking-wider">
-                                    <?= str_repeat('★', $ulasan['bintang']) . str_repeat('☆', 5 - $ulasan['bintang']); ?>
-                                </div>
-                            </div>
-                            
-                            <!-- Isi Komentar -->
-                            <p class="text-xs text-gray-600 italic leading-relaxed">"<?= htmlspecialchars($ulasan['komentar']); ?>"</p>
-
-                            <!-- Menampilkan Balasan Owner jika sudah ada -->
-                            <?php if (!empty($ulasan['balasan'])): ?>
-                                <div class="mt-2 p-3 bg-amber-50/50 rounded-xl border border-amber-100/50">
-                                    <div class="flex items-center gap-1.5 mb-1">
-                                        <span class="text-[10px] font-bold text-[#8B4513]">Tanggapan Toko:</span>
-                                        <span class="text-[8px] bg-amber-100 text-[#8B4513] font-bold px-1.5 py-0.5 rounded-full">Owner</span>
+                    <?php if (count($rating_data) > 0): ?>
+                        <?php foreach($rating_data as $ulasan): ?>
+                            <div class="p-5 bg-white rounded-2xl border-l-4 border-[#8B4513] shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4">
+                                
+                                <!-- Header Ulasan -->
+                                <div class="flex justify-between items-start">
+                                    <div>
+                                        <h4 class="font-bold text-sm text-gray-800"><?= htmlspecialchars($ulasan['pelanggan']); ?></h4>
+                                        <span class="text-[9px] text-gray-400"><?= date('d M Y', strtotime($ulasan['tanggal'])); ?></span>
                                     </div>
-                                    <p class="text-xs text-gray-700"><?= htmlspecialchars($ulasan['balasan']); ?></p>
+                                    <div class="text-yellow-400 text-xs tracking-wider">
+                                        <?= str_repeat('★', $ulasan['bintang']) . str_repeat('☆', 5 - $ulasan['bintang']); ?>
+                                    </div>
                                 </div>
-                            <?php endif; ?>
+                                
+                                <!-- Isi Komentar -->
+                                <p class="text-xs text-gray-600 italic leading-relaxed">"<?= htmlspecialchars($ulasan['komentar']); ?>"</p>
 
-                            <!-- Tombol Berikan Balasan -->
-                            <div class="flex justify-end mt-2">
-                                <button onclick="openReplyModal(<?= $ulasan['id']; ?>, '<?= htmlspecialchars($ulasan['pelanggan']); ?>', '<?= htmlspecialchars(addslashes($ulasan['komentar'])); ?>')" 
-                                        class="px-5 py-2 bg-[#FDF5E6] hover:bg-[#FBE9D0] text-[#8B4513] text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 border border-[#8B4513]/10">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>
-                                    <?= empty($ulasan['balasan']) ? 'Berikan Balasan' : 'Ubah Balasan' ?>
-                                </button>
+                                <!-- Menampilkan Balasan Owner jika sudah ada -->
+                                <?php if (!empty($ulasan['balasan'])): ?>
+                                    <div class="mt-2 p-3 bg-amber-50/50 rounded-xl border border-amber-100/50">
+                                        <div class="flex items-center gap-1.5 mb-1">
+                                            <span class="text-[10px] font-bold text-[#8B4513]">Tanggapan Toko:</span>
+                                            <span class="text-[8px] bg-amber-100 text-[#8B4513] font-bold px-1.5 py-0.5 rounded-full">Owner</span>
+                                        </div>
+                                        <p class="text-xs text-gray-700"><?= htmlspecialchars($ulasan['balasan']); ?></p>
+                                    </div>
+                                <?php endif; ?>
+
+                                <!-- Tombol Berikan Balasan -->
+                                <div class="flex justify-end mt-2">
+                                    <button onclick="openReplyModal(<?= $ulasan['id']; ?>, '<?= htmlspecialchars(addslashes($ulasan['pelanggan'])); ?>', '<?= htmlspecialchars(addslashes($ulasan['komentar'])); ?>')" 
+                                            class="px-5 py-2 bg-[#FDF5E6] hover:bg-[#FBE9D0] text-[#8B4513] text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 border border-[#8B4513]/10">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>
+                                        <?= empty($ulasan['balasan']) ? 'Berikan Balasan' : 'Ubah Balasan' ?>
+                                    </button>
+                                </div>
                             </div>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <div class="text-center py-10 text-gray-400">
+                            <span class="text-4xl block mb-2">📝</span>
+                            <p class="text-sm font-bold">Belum ada ulasan</p>
+                            <p class="text-xs">Ulasan dari pelanggan akan muncul di sini.</p>
                         </div>
-                    <?php endforeach; ?>
+                    <?php endif; ?>
                 </div>
             </div>
         </main>
@@ -340,7 +293,6 @@ if (isset($_POST['kirim_balasan'])) {
             document.getElementById('modal_nama_pelanggan').innerText = 'Ulasan dari: ' + nama;
             document.getElementById('modal_komentar_pelanggan').innerText = '"' + komentar + '"';
             
-            // Cari apakah sudah ada balasan lama untuk di-edit
             const replyModal = document.getElementById('replyModal');
             replyModal.classList.remove('hidden');
         }
