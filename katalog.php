@@ -2,43 +2,19 @@
 session_start();
 include 'config.php';
 
-// Proteksi Halaman: Pastikan sudah login & memiliki role Pelanggan
+// Proteksi Halaman yang Stabil
 if (!isset($_SESSION['status']) || $_SESSION['status'] != "login") {
     header("Location: login.php?pesan=belum_login");
     exit();
 }
 
-$role = $_SESSION['role'];
-$username = $_SESSION['username'];
 $user_id = isset($_SESSION['user_id']) ? $_SESSION['user_id'] : (isset($_SESSION['id']) ? $_SESSION['id'] : 7);
 
-
-// Ambil data produk katalog dari database
-$query_produk = mysqli_query($conn, "SELECT * FROM produk WHERE stok > 0");
-
-// Fallback Mock Data jika tabel produk kosong
-$is_mock_produk = false;
-if (!$query_produk || mysqli_num_rows($query_produk) == 0) {
-    $is_mock_produk = true;
-    $produk_list = [
-        ['id' => 1, 'nama_produk' => 'Paket Hampers Premium A', 'harga' => 76000, 'stok' => 15, 'kategori' => 'Hampers'],
-        ['id' => 2, 'nama_produk' => 'Box Kado Bunga Flanel', 'harga' => 120000, 'stok' => 8, 'kategori' => 'Dekorasi'],
-        ['id' => 3, 'nama_produk' => 'Cangkir Keramik Aesthetic Set', 'harga' => 85000, 'stok' => 22, 'kategori' => 'Aksesoris'],
-        ['id' => 4, 'nama_produk' => 'Lilin Aromaterapi Lavender', 'harga' => 45000, 'stok' => 12, 'kategori' => 'Relaksasi']
-    ];
-} else {
-    $produk_list = [];
-    while ($row = mysqli_fetch_assoc($query_produk)) {
-        $produk_list[] = $row;
-    }
-}
-
-// PROSES INPUT DATA PESANAN BARU (FR-009)
-$sukses_pesan = false;
+// PROSES INPUT DATABASE
+// Memastikan data diproses saat tombol "Bayar Sekarang" (buat_pesanan) ditekan di Modal
 if (isset($_POST['buat_pesanan'])) {
-    $id_produk = $_POST['id_produk'];
-    $nama_produk = $_POST['nama_produk'];
-    $harga_satuan = $_POST['harga_produk'];
+    $id_produk = $_POST['id_produk']; 
+    $harga_satuan = $_POST['harga_produk']; 
     $penerima = mysqli_real_escape_string($conn, $_POST['penerima']);
     $alamat = mysqli_real_escape_string($conn, $_POST['alamat']);
     $phone = mysqli_real_escape_string($conn, $_POST['phone']);
@@ -46,38 +22,26 @@ if (isset($_POST['buat_pesanan'])) {
     $metode_pembayaran = $_POST['metode_pembayaran'];
     $tanggal_sekarang = date('Y-m-d');
     
-    // Generate No Pesanan unik (Figma: #081215003121)
+    // Generate No Pesanan unik
     $no_pesanan = 'ORD-' . date('dmy') . rand(100, 999);
 
-    if ($is_mock_produk) {
-        // Simpan ke Session simulasi pesanan pelanggan
-        if (!isset($_SESSION['mock_pesanan_pelanggan'])) {
-            $_SESSION['mock_pesanan_pelanggan'] = [];
-        }
-        $_SESSION['mock_pesanan_pelanggan'][] = [
-            'id' => $no_pesanan,
-            'nama_penerima' => $penerima,
-            'nama_barang' => $nama_produk,
-            'total_harga' => $harga_satuan,
-            'tanggal' => $tanggal_sekarang,
-            'status' => 'Menunggu Pembayaran',
-            'metode' => $metode_pembayaran,
-            'detail_item' => $nama_produk . " (x1)",
-            'alamat' => $alamat,
-            'phone' => $phone,
-            'catatan' => $catatan,
-            'bukti_pembayaran' => '',
-            'status_proses' => 'Perlu Diproses'
-        ];
-        $sukses_pesan = true;
+    $query_insert = "INSERT INTO pesanan (id, user_id, produk_id, nama_penerima, alamat, no_telp, catatan, total_harga, status, metode, tanggal, status_proses) 
+                     VALUES ('$no_pesanan', '$user_id', '$id_produk', '$penerima', '$alamat', '$phone', '$catatan', '$harga_satuan', 'Menunggu Pembayaran', '$metode_pembayaran', '$tanggal_sekarang', 'Perlu Diproses')";
+    
+    if (mysqli_query($conn, $query_insert)) {
+        header("Location: my_orders.php"); // Alihkan otomatis ke riwayat pesanan
+        exit();
     } else {
-        // Query insert dinamis ke database asli jika tabel 'pesanan' siap
-        $query_insert = "INSERT INTO pesanan (id, user_id, nama_penerima, alamat, no_telp, catatan, total_harga, status, metode, tanggal) 
-                         VALUES ('$no_pesanan', '$user_id', '$penerima', '$alamat', '$phone', '$catatan', '$harga_satuan', 'Menunggu Pembayaran', '$metode_pembayaran', '$tanggal_sekarang')";
-        $run_insert = mysqli_query($conn, $query_insert);
-        if ($run_insert) {
-            $sukses_pesan = true;
-        }
+        echo "<script>alert('Gagal menyimpan pesanan: " . mysqli_error($conn) . "');</script>";
+    }
+}
+
+// AMBIL DATA PRODUK UNTUK DITAMPILKAN DI KATALOG
+$query_produk = mysqli_query($conn, "SELECT * FROM produk WHERE stok > 0");
+$produk_list = [];
+if ($query_produk) {
+    while ($row = mysqli_fetch_assoc($query_produk)) {
+        $produk_list[] = $row;
     }
 }
 ?>
@@ -96,7 +60,6 @@ if (isset($_POST['buat_pesanan'])) {
 
     <div class="flex-1 flex flex-col min-w-0 h-screen overflow-y-auto">
         
-        <!-- Header Mobile Slim -->
         <header class="lg:hidden bg-white p-3 border-b flex justify-between items-center shadow-sm sticky top-0 z-30">
              <button id="hamburger-btn" class="p-2 text-[#8B4513]">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
@@ -106,29 +69,15 @@ if (isset($_POST['buat_pesanan'])) {
         </header>
 
         <main class="p-5 lg:p-10 w-full max-w-7xl">
-            <!-- Header Judul -->
             <div class="mb-8">
-                <h1 class="text-xl lg:text-2xl font-bold text-gray-800">Katalog Hadiah Cantik</h1>
-                <p class="text-xs text-gray-400">Selamat datang, <span class="text-[#8B4513] font-bold"><?= htmlspecialchars($username); ?></span>! Temukan kado spesial kustomisasi untuk momen bahagiamu.</p>
+                <h1 class="text-xl lg:text-2xl font-bold text-gray-800">Katalog Produk</h1>
+                <p class="text-xs text-gray-400">Selamat datang, <span class="text-[#8B4513] font-bold"><?= htmlspecialchars($_SESSION['username'] ?? 'Pelanggan'); ?></span>! Temukan kado spesial kustomisasi untuk momen bahagiamu.</p>
             </div>
 
-            <!-- Notifikasi Sukses Pemesanan -->
-            <?php if ($sukses_pesan): ?>
-                <div id="notif-sukses" class="bg-green-50 border border-green-100 p-4 rounded-2xl mb-8 flex items-center justify-between gap-3">
-                    <div class="flex items-center gap-3">
-                        <span class="text-green-500 font-bold text-lg">✓</span>
-                        <p class="text-xs text-green-700 font-medium">Pesanan Anda berhasil dikirim! Silakan buka tab <strong>"Pesanan Saya"</strong> untuk melakukan konfirmasi pembayaran.</p>
-                    </div>
-                    <button onclick="document.getElementById('notif-sukses').style.display='none'" class="text-gray-400 hover:text-gray-600 text-sm">✕</button>
-                </div>
-            <?php endif; ?>
-
-            <!-- GRID KATALOG (FIGMA HALAMAM 7) -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 <?php foreach ($produk_list as $produk): ?>
                 <div class="bg-white rounded-3xl p-4 border border-gray-100 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
                     <div>
-                        <!-- Representasi Box Foto Figma -->
                         <div class="h-44 bg-[#FAF0E6]/30 rounded-2xl flex items-center justify-center mb-4 border border-orange-100/50">
                             <span class="text-[#8B4513]/30 font-bold text-4xl">🎁</span>
                         </div>
@@ -141,8 +90,7 @@ if (isset($_POST['buat_pesanan'])) {
                             <p class="text-[10px] text-gray-400 uppercase">Harga</p>
                             <p class="font-black text-[#8B4513] text-sm">Rp <?= number_format($produk['harga'], 0, ',', '.'); ?></p>
                         </div>
-                        <!-- Tombol Pesan Sekarang memicu Modal Checkout -->
-                        <button onclick="openCheckoutModal(<?= $produk['id']; ?>, '<?= htmlspecialchars($produk['nama_produk']); ?>', <?= $produk['harga']; ?>)" 
+                        <button onclick="openCheckoutModal('<?= $produk['id']; ?>', '<?= htmlspecialchars(addslashes($produk['nama_produk'])); ?>', <?= $produk['harga']; ?>)" 
                                 class="px-4 py-2 bg-[#8B4513] hover:bg-[#70360F] text-white text-xs font-bold rounded-xl transition-all shadow-md shadow-orange-100">
                             Pesan Sekarang
                         </button>
@@ -153,7 +101,6 @@ if (isset($_POST['buat_pesanan'])) {
         </main>
     </div>
 
-    <!-- MODAL CHEKOUT PEMESANAN (FIGMA HALAMAN 8 & 9) -->
     <div id="checkoutModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm transition-all overflow-y-auto">
         <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl p-6 border border-gray-100 my-8">
             <div class="flex justify-between items-center border-b pb-4 mb-4">
@@ -164,12 +111,10 @@ if (isset($_POST['buat_pesanan'])) {
             </div>
 
             <form action="katalog.php" method="POST" class="space-y-4 text-xs">
-                <!-- Data Produk Tersembunyi -->
                 <input type="hidden" name="id_produk" id="form_id_produk">
                 <input type="hidden" name="nama_produk" id="form_nama_produk">
                 <input type="hidden" name="harga_produk" id="form_harga_produk">
-
-                <!-- Tampilan Ringkas Produk -->
+                
                 <div class="bg-[#FAF9F6] p-3 rounded-2xl border flex justify-between items-center">
                     <div>
                         <p class="text-[10px] text-gray-400">Produk Pilihan</p>
@@ -178,7 +123,6 @@ if (isset($_POST['buat_pesanan'])) {
                     <p class="font-bold text-[#8B4513]" id="display_harga_produk">Rp 0</p>
                 </div>
 
-                <!-- Input Detail Pelanggan (Figma Hal. 8) -->
                 <div>
                     <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Nama Penerima</label>
                     <input type="text" name="penerima" required placeholder="Masukkan nama penerima" 
@@ -197,16 +141,14 @@ if (isset($_POST['buat_pesanan'])) {
                            class="w-full p-2.5 bg-gray-50 border rounded-xl outline-none focus:ring-1 focus:ring-[#8B4513]">
                 </div>
 
-                <!-- Kustomisasi Kado (FR-017 / FR-009) -->
                 <div>
                     <label class="block text-[10px] font-bold uppercase text-[#8B4513] mb-1">✍️ Kustomisasi Catatan (Isi Kartu/Pita/Isian)</label>
                     <textarea name="catatan" placeholder="Tulis ucapan kado, kustomisasi warna pita, atau isian hampers disini..." rows="2"
                               class="w-full p-2.5 bg-orange-50/50 border border-orange-100 rounded-xl outline-none focus:ring-1 focus:ring-[#8B4513] placeholder-gray-400"></textarea>
                 </div>
 
-                <!-- Pilihan Metode Pembayaran (Figma Hal. 9) -->
                 <div>
-                    <label class="block text-[10px] font-bold uppercase text-gray-400 mb-2">💳 Metode Pembayaran</p>
+                    <label class="block text-[10px] font-bold uppercase text-gray-400 mb-2">💳 Metode Pembayaran</label>
                     <div class="grid grid-cols-2 gap-2">
                         <label class="flex items-center gap-2 p-2 bg-gray-50 rounded-xl cursor-pointer hover:bg-gray-100">
                             <input type="radio" name="metode_pembayaran" value="Gopay" required class="accent-[#8B4513]">
@@ -227,7 +169,6 @@ if (isset($_POST['buat_pesanan'])) {
                     </div>
                 </div>
 
-                <!-- Tombol Submit (Figma Hal. 9) -->
                 <div class="flex gap-3 pt-4 border-t">
                     <button type="button" onclick="closeCheckoutModal()" class="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold rounded-xl transition-all">Batal</button>
                     <button type="submit" name="buat_pesanan" class="flex-1 py-2.5 bg-[#8B4513] hover:bg-[#70360F] text-white font-bold rounded-xl shadow-lg shadow-orange-100 transition-all text-center">
@@ -238,7 +179,6 @@ if (isset($_POST['buat_pesanan'])) {
         </div>
     </div>
 
-    <!-- Script Hamburger & Modal -->
     <script>
         const btn = document.getElementById('hamburger-btn');
         const sidebar = document.getElementById('sidebar-main');
@@ -259,7 +199,7 @@ if (isset($_POST['buat_pesanan'])) {
             document.getElementById('form_harga_produk').value = harga;
             
             document.getElementById('display_nama_produk').innerText = nama;
-            document.getElementById('display_harga_produk').innerText = 'Rp ' + harga.toLocaleString('id-ID');
+            document.getElementById('display_harga_produk').innerText = 'Rp ' + parseInt(harga).toLocaleString('id-ID');
             
             modal.classList.remove('hidden');
         }

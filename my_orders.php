@@ -2,129 +2,31 @@
 session_start();
 include 'config.php';
 
-// Proteksi Halaman: Pastikan sudah login
+// Proteksi Halaman yang Stabil
 if (!isset($_SESSION['status']) || $_SESSION['status'] != "login") {
     header("Location: login.php?pesan=belum_login");
     exit();
 }
 
-$role = $_SESSION['role'];
-$username = $_SESSION['username'];
 $user_id = isset($_SESSION['user_id']) ? $_SESSION['user_id'] : (isset($_SESSION['id']) ? $_SESSION['id'] : 7);
 
-// Cek apakah tabel pesanan ada di database
-$query_pesanan = mysqli_query($conn, "SELECT * FROM pesanan WHERE user_id = '$user_id' ORDER BY tanggal DESC");
+// MUSNAHKAN DATA HANTU (Mock Data) DARI MEMORI BROWSER
+if (isset($_SESSION['mock_pesanan_pelanggan'])) {
+    unset($_SESSION['mock_pesanan_pelanggan']);
+}
 
-$is_mock = false;
-if (!$query_pesanan || mysqli_num_rows($query_pesanan) == 0) {
-    $is_mock = true;
-    
-    // Inisialisasi Mock Data jika database kosong
-    if (!isset($_SESSION['mock_pesanan_pelanggan'])) {
-        $_SESSION['mock_pesanan_pelanggan'] = [
-            [
-                'id' => 'ORD-081215003121',
-                'nama_penerima' => 'Maulana Rizqi',
-                'nama_barang' => 'Paket Hampers Premium A',
-                'total_harga' => 76000,
-                'tanggal' => '2026-05-27',
-                'status' => 'Menunggu Pembayaran',
-                'metode' => 'Transfer Bank',
-                'detail_item' => 'Hampers Premium A (x1)',
-                'bukti_pembayaran' => '',
-                'reviewed' => false
-            ],
-            [
-                'id' => 'ORD-081215003555',
-                'nama_penerima' => 'Maulana Rizqi',
-                'nama_barang' => 'Lilin Aromaterapi Lavender',
-                'total_harga' => 45000,
-                'tanggal' => '2026-05-20',
-                'status' => 'Selesai',
-                'metode' => 'Gopay',
-                'detail_item' => 'Lilin Lavender (x1)',
-                'bukti_pembayaran' => 'bukti_transaksi_dummy.jpg',
-                'reviewed' => false
-            ]
-        ];
-    }
-    $pesanan_list = &$_SESSION['mock_pesanan_pelanggan'];
-} else {
-    $pesanan_list = [];
+// AMBIL DATA MURNI DARI DATABASE 
+$query_pesanan = mysqli_query($conn, "SELECT pesanan.*, produk.nama_produk 
+                                      FROM pesanan 
+                                      JOIN produk ON pesanan.produk_id = produk.id 
+                                      WHERE pesanan.user_id = '$user_id' 
+                                      ORDER BY pesanan.tanggal DESC");
+
+// Pastikan variabel penampung ini DIBERSIHKAN agar tidak kecampuran data lama
+$pesanan_list = []; 
+if ($query_pesanan && mysqli_num_rows($query_pesanan) > 0) {
     while ($row = mysqli_fetch_assoc($query_pesanan)) {
         $pesanan_list[] = $row;
-    }
-}
-
-// PROSES UPLOAD BUKTI PEMBAYARAN (FR-015)
-if (isset($_POST['upload_bukti'])) {
-    $id_pesanan = $_POST['id_pesanan'];
-    
-    // Simulasi penanganan nama file
-    $bukti_nama = 'bukti_' . $id_pesanan . '.jpg';
-
-    if ($is_mock) {
-        foreach ($pesanan_list as &$p) {
-            if ($p['id'] == $id_pesanan) {
-                $p['bukti_pembayaran'] = $bukti_nama;
-                $p['status'] = 'Pembayaran Terverifikasi';
-                break;
-            }
-        }
-        header("Location: my_orders.php?pesan=bukti_sukses");
-        exit();
-    } else {
-        // Query update nyata jika DB siap
-        $query_update = mysqli_query($conn, "UPDATE pesanan SET bukti_pembayaran = '$bukti_nama', status = 'Pembayaran Terverifikasi' WHERE id = '$id_pesanan'");
-        if ($query_update) {
-            header("Location: my_orders.php?pesan=bukti_sukses");
-        } else {
-            header("Location: my_orders.php?pesan=db_error");
-        }
-        exit();
-    }
-}
-
-// PROSES POSTING ULASAN / TESTIMONI (FR-021 / FIGMA HAL. 11)
-if (isset($_POST['kirim_ulasan'])) {
-    $id_pesanan = $_POST['id_pesanan'];
-    $rating = $_POST['rating_bintang'];
-    $komentar = mysqli_real_escape_string($conn, $_POST['isi_ulasan']);
-    $tanggal_ulasan = date('Y-m-d');
-
-    if ($is_mock) {
-        // Simpan ke ulasan session
-        if (!isset($_SESSION['mock_ulasan'])) {
-            $_SESSION['mock_ulasan'] = [];
-        }
-        $_SESSION['mock_ulasan'][] = [
-            'id' => rand(10, 99),
-            'pelanggan' => $username,
-            'tanggal' => $tanggal_ulasan,
-            'bintang' => $rating,
-            'komentar' => $komentar,
-            'balasan' => ''
-        ];
-        
-        // Tandai pesanan sebagai telah diulas
-        foreach ($pesanan_list as &$p) {
-            if ($p['id'] == $id_pesanan) {
-                $p['reviewed'] = true;
-                break;
-            }
-        }
-        header("Location: my_orders.php?pesan=ulasan_sukses");
-        exit();
-    } else {
-        // Query insert dinamis ke database asli jika tabel ulasan siap
-        $query_insert = "INSERT INTO ulasan (nama_pelanggan, rating, ulasan, tanggal) VALUES ('$username', '$rating', '$komentar', '$tanggal_ulasan')";
-        $run_insert = mysqli_query($conn, $query_insert);
-        if ($run_insert) {
-            header("Location: my_orders.php?pesan=ulasan_sukses");
-        } else {
-            header("Location: my_orders.php?pesan=db_error");
-        }
-        exit();
     }
 }
 ?>
@@ -179,15 +81,7 @@ if (isset($_POST['kirim_ulasan'])) {
                         <div>
                             <span class="text-[9px] font-bold text-[#8B4513] bg-orange-50 px-2 py-1 rounded-full uppercase">ID: <?= $order['id']; ?></span>
                             <h3 class="font-bold text-gray-800 text-sm mt-2">
-                                <?php 
-                                if (isset($order['detail_item'])) {
-                                    echo htmlspecialchars($order['detail_item']);
-                                } elseif (isset($order['nama_barang'])) {
-                                    echo htmlspecialchars($order['nama_barang']);
-                                } else {
-                                    echo "Paket Kado Cantik"; 
-                                }
-                                ?>
+                               <?= htmlspecialchars($order['nama_produk']); ?>
                             </h3>
                             <p class="text-[10px] text-gray-400">Tanggal: <?= $order['tanggal']; ?> | Metode: <?= htmlspecialchars($order['metode']); ?></p>
                         </div>
