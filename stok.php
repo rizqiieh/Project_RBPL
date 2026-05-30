@@ -1,7 +1,7 @@
 <?php 
 session_start();
 include 'config.php';
-akses
+
 if (!isset($_SESSION['status']) || $_SESSION['status'] != "login" || ($_SESSION['role'] != "Admin" && $_SESSION['role'] != "Owner")) {
     header("Location: login.php?pesan=belum_login");
     exit();
