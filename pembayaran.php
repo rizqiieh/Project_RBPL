@@ -2,7 +2,6 @@
 session_start();
 include 'config.php';
 
-// Proteksi Halaman: Hanya Admin atau Owner yang memiliki hak akses
 if (!isset($_SESSION['status']) || $_SESSION['status'] != "login" || ($_SESSION['role'] != "Admin" && $_SESSION['role'] != "Owner")) {
     header("Location: login.php?pesan=belum_login");
     exit();
@@ -11,17 +10,13 @@ if (!isset($_SESSION['status']) || $_SESSION['status'] != "login" || ($_SESSION[
 $role = $_SESSION['role'];
 $username = $_SESSION['username'];
 
-// MUSNAHKAN DATA HANTU (Mock Data) DARI MEMORI BROWSER
 if (isset($_SESSION['mock_pembayaran_aktif'])) {
     unset($_SESSION['mock_pembayaran_aktif']);
 }
 
-// PENANGANAN AKSI: Ketika Admin mengklik tombol verifikasi (OK)
 if (isset($_POST['verifikasi_pembayaran'])) {
     $order_id = mysqli_real_escape_string($conn, $_POST['order_id']);
     
-    // Update database nyata: Ubah status pesanan menjadi 'Pembayaran Terverifikasi'
-    // dan ubah status proses pembuatan menjadi 'Perlu Diproses'
     $update = mysqli_query($conn, "UPDATE pesanan SET status = 'Pembayaran Terverifikasi', status_proses = 'Perlu Diproses' WHERE id = '$order_id'");
     
     if ($update) {
@@ -32,12 +27,10 @@ if (isset($_POST['verifikasi_pembayaran'])) {
     }
 }
 
-// AMBIL DATA DARI DATABASE (Hanya yang berstatus Menunggu Pembayaran/Verifikasi)
 $query_pembayaran = mysqli_query($conn, "SELECT * FROM pesanan WHERE status = 'Menunggu Pembayaran' OR status = 'Menunggu Verifikasi' ORDER BY tanggal DESC");
 
 $pembayaran_list = [];
 if ($query_pembayaran && mysqli_num_rows($query_pembayaran) > 0) {
-    // Membaca data nyata dari database MySQL
     while ($row = mysqli_fetch_assoc($query_pembayaran)) {
         $pembayaran_list[$row['id']] = [
             'id' => $row['id'],
@@ -171,7 +164,6 @@ if ($query_pembayaran && mysqli_num_rows($query_pembayaran) > 0) {
             }
         });
 
-        // Pengendali Modal Detail Pembayaran
         function openPaymentModal(order, user, date, total, photo) {
             document.getElementById('form_order_id').value = order;
             document.getElementById('modalOrder').innerText = order; // Menghapus tanda # ganda
@@ -183,12 +175,10 @@ if ($query_pembayaran && mysqli_num_rows($query_pembayaran) > 0) {
             const placeholder = document.getElementById('no-photo-placeholder');
 
             if (photo && photo !== '') {
-                // Jika data foto bukti transfer di database terisi
                 preview.src = "uploads/" + photo;
                 preview.classList.remove('hidden');
                 placeholder.classList.add('hidden');
             } else {
-                // Tampilkan placeholder kosong jika data foto tidak terlampir
                 preview.src = "";
                 preview.classList.add('hidden');
                 placeholder.classList.remove('hidden');

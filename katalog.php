@@ -2,7 +2,6 @@
 session_start();
 include 'config.php';
 
-// Proteksi Halaman yang Stabil
 if (!isset($_SESSION['status']) || $_SESSION['status'] != "login") {
     header("Location: login.php?pesan=belum_login");
     exit();
@@ -10,8 +9,6 @@ if (!isset($_SESSION['status']) || $_SESSION['status'] != "login") {
 
 $user_id = isset($_SESSION['user_id']) ? $_SESSION['user_id'] : (isset($_SESSION['id']) ? $_SESSION['id'] : 7);
 
-// PROSES INPUT DATABASE
-// Memastikan data diproses saat tombol "Bayar Sekarang" (buat_pesanan) ditekan di Modal
 if (isset($_POST['buat_pesanan'])) {
     $id_produk = $_POST['id_produk']; 
     $harga_satuan = $_POST['harga_produk']; 
@@ -22,21 +19,19 @@ if (isset($_POST['buat_pesanan'])) {
     $metode_pembayaran = $_POST['metode_pembayaran'];
     $tanggal_sekarang = date('Y-m-d');
     
-    // Generate No Pesanan unik
     $no_pesanan = 'ORD-' . date('dmy') . rand(100, 999);
 
     $query_insert = "INSERT INTO pesanan (id, user_id, produk_id, nama_penerima, alamat, no_telp, catatan, total_harga, status, metode, tanggal, status_proses) 
                      VALUES ('$no_pesanan', '$user_id', '$id_produk', '$penerima', '$alamat', '$phone', '$catatan', '$harga_satuan', 'Menunggu Pembayaran', '$metode_pembayaran', '$tanggal_sekarang', 'Perlu Diproses')";
     
     if (mysqli_query($conn, $query_insert)) {
-        header("Location: my_orders.php"); // Alihkan otomatis ke riwayat pesanan
+        header("Location: my_orders.php"); 
         exit();
     } else {
         echo "<script>alert('Gagal menyimpan pesanan: " . mysqli_error($conn) . "');</script>";
     }
 }
 
-// AMBIL DATA PRODUK UNTUK DITAMPILKAN DI KATALOG
 $query_produk = mysqli_query($conn, "SELECT * FROM produk WHERE stok > 0");
 $produk_list = [];
 if ($query_produk) {
@@ -105,7 +100,7 @@ if ($query_produk) {
         <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl p-6 border border-gray-100 my-8">
             <div class="flex justify-between items-center border-b pb-4 mb-4">
                 <h3 class="font-bold text-gray-800 text-sm flex items-center gap-1.5">
-                    <span>🛍️</span> Checkout Pesanan Custom
+                    Checkout Pesanan Custom
                 </h3>
                 <button onclick="closeCheckoutModal()" class="text-gray-400 hover:text-gray-600">✕</button>
             </div>
@@ -192,7 +187,6 @@ if ($query_produk) {
             }
         });
 
-        // Kontrol Modal Checkout
         function openCheckoutModal(id, nama, harga) {
             document.getElementById('form_id_produk').value = id;
             document.getElementById('form_nama_produk').value = nama;

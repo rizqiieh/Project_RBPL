@@ -2,7 +2,6 @@
 session_start();
 include 'config.php';
 
-// Proteksi Halaman: Hanya Owner yang boleh masuk
 if (!isset($_SESSION['status']) || $_SESSION['status'] != "login" || $_SESSION['role'] != "Owner") {
     header("Location: login.php?pesan=belum_owner");
     exit();
@@ -11,19 +10,15 @@ if (!isset($_SESSION['status']) || $_SESSION['status'] != "login" || $_SESSION['
 $role = $_SESSION['role'];
 $username = $_SESSION['username'];
 
-// Menangani Filter Tanggal (Default: 30 hari terakhir)
 $tgl_mulai = isset($_GET['tgl_mulai']) ? mysqli_real_escape_string($conn, $_GET['tgl_mulai']) : date('Y-m-d', strtotime('-30 days'));
 $tgl_selesai = isset($_GET['tgl_selesai']) ? mysqli_real_escape_string($conn, $_GET['tgl_selesai']) : date('Y-m-d');
 
-// Query ambil data asli dari database
 $query_sales = mysqli_query($conn, "SELECT * FROM pesanan WHERE tanggal BETWEEN '$tgl_mulai' AND '$tgl_selesai' ORDER BY tanggal DESC");
 
-// Variabel untuk Statistik Dinamis
 $pesanan_data = [];
 $total_pendapatan = 0;
 $total_transaksi = 0;
 
-// Variabel penampung untuk menghitung Metode Pembayaran Dinamis
 $metode_count = [
     'Transfer Bank' => 0,
     'Gopay' => 0,
@@ -35,24 +30,20 @@ if ($query_sales && mysqli_num_rows($query_sales) > 0) {
     while ($row = mysqli_fetch_assoc($query_sales)) {
         $pesanan_data[] = $row;
         
-        // Kita hitung semua pesanan sebagai transaksi (kecuali jika kamu ingin memfilter hanya yang 'Selesai')
         $total_pendapatan += $row['total_harga'];
         $total_transaksi++;
         
-        // Menghitung frekuensi metode pembayaran
         $metode = $row['metode'] ?? 'Lainnya';
         if (isset($metode_count[$metode])) {
             $metode_count[$metode]++;
         } elseif ($metode == 'Bank Transfer') {
-            $metode_count['Transfer Bank']++; // Normalisasi nama jika berbeda di DB
+            $metode_count['Transfer Bank']++; 
         } else {
-            // Jika ada metode di luar list
             $metode_count[$metode] = 1;
         }
     }
 }
 
-// Menghitung Rata-rata dan Persentase Metode Pembayaran
 $rata_rata = $total_transaksi > 0 ? $total_pendapatan / $total_transaksi : 0;
 
 $persen_transfer = $total_transaksi > 0 ? round(($metode_count['Transfer Bank'] / $total_transaksi) * 100) : 0;
@@ -78,12 +69,10 @@ $persen_shopee = $total_transaksi > 0 ? round(($metode_count['Shopee Pay'] / $to
 </head>
 <body class="bg-[#FAF9F6] flex min-h-screen text-gray-800">
 
-    <!-- Memanggil Sidebar yang ramping -->
     <?php include 'sidebar.php'; ?>
 
     <div class="flex-1 flex flex-col min-w-0 h-screen overflow-y-auto">
-        
-        <!-- Header Mobile Slim -->
+      
         <header id="header-mobile" class="lg:hidden bg-white p-3 border-b flex justify-between items-center shadow-sm sticky top-0 z-30">
              <button id="hamburger-btn" class="p-2 text-[#8B4513]">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
@@ -93,20 +82,17 @@ $persen_shopee = $total_transaksi > 0 ? round(($metode_count['Shopee Pay'] / $to
         </header>
 
         <main class="p-5 lg:p-10 w-full max-w-7xl">
-            <!-- Header Judul -->
             <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
                 <div>
                     <h1 class="text-xl lg:text-2xl font-bold text-gray-800">Laporan Penjualan</h1>
                     <p class="text-xs text-gray-400">Analisis dan monitoring keuangan usaha kado "The Gift By Tia".</p>
                 </div>
-                <!-- Tombol Cetak Laporan -->
                 <button id="print-btn" onclick="window.print()" class="px-5 py-2.5 bg-[#8B4513] text-white rounded-full text-xs font-bold shadow-lg shadow-orange-100 hover:bg-[#70360F] transition-all flex items-center gap-2">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-3a2 2 0 00-2-2H9a2 2 0 00-2 2v3a2 2 0 002 2zm5-11V3m-4 4h8" /></svg>
                     Cetak Laporan
                 </button>
             </div>
 
-            <!-- Form Filter Rentang Tanggal -->
             <div id="filter-section" class="bg-white p-5 rounded-3xl shadow-sm border border-gray-100 mb-8">
                 <form method="GET" class="flex flex-col md:flex-row items-end gap-4">
                     <div class="flex-1 w-full">
@@ -123,7 +109,7 @@ $persen_shopee = $total_transaksi > 0 ? round(($metode_count['Shopee Pay'] / $to
                 </form>
             </div>
 
-            <!-- Ringkasan Statistik Utama -->
+            
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
                 <div class="bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
                     <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">Total Pendapatan</p>
@@ -143,7 +129,7 @@ $persen_shopee = $total_transaksi > 0 ? round(($metode_count['Shopee Pay'] / $to
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
-                <!-- Grafik Ringkas Visual Pembayaran Terpopuler -->
+          
                 <div class="lg:col-span-1 bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
                     <h3 class="text-sm font-bold text-gray-800 mb-4">Statistik Metode Bayar</h3>
                     <div class="space-y-4">
@@ -190,7 +176,6 @@ $persen_shopee = $total_transaksi > 0 ? round(($metode_count['Shopee Pay'] / $to
                     </div>
                 </div>
 
-                <!-- Tabel Transaksi Detail -->
                 <div class="lg:col-span-2 bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
                     <div class="p-5 border-b">
                         <h3 class="text-sm font-bold text-gray-800">Rincian Transaksi Penjualan</h3>
@@ -260,4 +245,4 @@ $persen_shopee = $total_transaksi > 0 ? round(($metode_count['Shopee Pay'] / $to
         });
     </script>
 </body>
-</html>
+</html> 

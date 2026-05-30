@@ -1,8 +1,7 @@
 <?php 
 session_start();
 include 'config.php';
-
-// Proteksi Halaman: Hanya Admin atau Owner yang memiliki hak akses
+akses
 if (!isset($_SESSION['status']) || $_SESSION['status'] != "login" || ($_SESSION['role'] != "Admin" && $_SESSION['role'] != "Owner")) {
     header("Location: login.php?pesan=belum_login");
     exit();
@@ -11,25 +10,19 @@ if (!isset($_SESSION['status']) || $_SESSION['status'] != "login" || ($_SESSION[
 $role = $_SESSION['role'];
 $username = $_SESSION['username'];
 
-// --- SISTEM AUTO-MIGRATION PINTAR ---
-// Memeriksa apakah kolom 'stok' sudah ada di tabel produk
 $check_column = mysqli_query($conn, "SHOW COLUMNS FROM `produk` LIKE 'stok'");
 if (mysqli_num_rows($check_column) == 0) {
-    // Jika belum ada, tambahkan kolom stok secara otomatis dengan nilai default 10
     mysqli_query($conn, "ALTER TABLE `produk` ADD COLUMN `stok` INT DEFAULT 10");
 }
 
-// Ambil data produk asli dari database
 $query_produk = mysqli_query($conn, "SELECT * FROM produk ORDER BY id DESC");
 
-// Fallback Mock Data jika database produk kosong agar demo tetap berjalan mulus
 $is_mock = false;
 if (!$query_produk || mysqli_num_rows($query_produk) == 0) {
     $is_mock = true;
     
     if (!isset($_SESSION['mock_produk_stok'])) {
         $_SESSION['mock_produk_stok'] = [
-            // PERBAIKAN: Mengganti 'nama' menjadi 'nama_produk'
             ['id' => 1, 'nama_produk' => 'Paket Hampers Premium A', 'kategori' => 'HAMPERS', 'harga' => 76000, 'stok' => 12, 'gambar' => ''],
             ['id' => 2, 'nama_produk' => 'Box Kado Bunga Flanel', 'kategori' => 'DEKORASI', 'harga' => 120000, 'stok' => 3, 'gambar' => ''],
             ['id' => 3, 'nama_produk' => 'Cangkir Keramik Aesthetic Set', 'kategori' => 'AKSESORIS', 'harga' => 85000, 'stok' => 0, 'gambar' => ''],
@@ -44,7 +37,6 @@ if (!$query_produk || mysqli_num_rows($query_produk) == 0) {
     }
 }
 
-// Hitung Statistik Ringkas untuk Dashboard
 $total_jenis = count($produk_list);
 $total_item_stok = 0;
 $stok_menipis = 0;
@@ -56,9 +48,7 @@ foreach ($produk_list as $p) {
     }
 }
 
-// --- PROSES ACTION HANDLERS (TAMBAH, EDIT, HAPUS, QUICK UPDATE) ---
 
-// 1. Tambah Produk Baru
 if (isset($_POST['tambah_produk'])) {
     $nama = mysqli_real_escape_string($conn, $_POST['nama']);
     $kategori = mysqli_real_escape_string($conn, $_POST['kategori']);
@@ -67,14 +57,12 @@ if (isset($_POST['tambah_produk'])) {
     
     if ($is_mock) {
         $new_id = count($_SESSION['mock_produk_stok']) + 1;
-        // PERBAIKAN: Mengganti 'nama' menjadi 'nama_produk'
         $_SESSION['mock_produk_stok'][] = [
             'id' => $new_id, 'nama_produk' => $nama, 'kategori' => $kategori, 'harga' => $harga, 'stok' => $stok, 'gambar' => ''
         ];
         header("Location: stok.php?pesan=tambah_sukses");
         exit();
     } else {
-        // PERBAIKAN: Mengganti kolom 'nama' menjadi 'nama_produk' pada query INSERT
         $insert = mysqli_query($conn, "INSERT INTO produk (nama_produk, kategori, harga, stok) VALUES ('$nama', '$kategori', '$harga', '$stok')");
         if ($insert) {
             header("Location: stok.php?pesan=tambah_sukses");
@@ -83,7 +71,6 @@ if (isset($_POST['tambah_produk'])) {
     }
 }
 
-// 2. Edit Produk Lengkap
 if (isset($_POST['edit_produk'])) {
     $id = $_POST['id_produk'];
     $nama = mysqli_real_escape_string($conn, $_POST['nama']);
@@ -94,7 +81,6 @@ if (isset($_POST['edit_produk'])) {
     if ($is_mock) {
         foreach ($_SESSION['mock_produk_stok'] as &$p) {
             if ($p['id'] == $id) {
-                // PERBAIKAN: Mengganti 'nama' menjadi 'nama_produk'
                 $p['nama_produk'] = $nama;
                 $p['kategori'] = $kategori;
                 $p['harga'] = $harga;
@@ -105,7 +91,6 @@ if (isset($_POST['edit_produk'])) {
         header("Location: stok.php?pesan=edit_sukses");
         exit();
     } else {
-        // PERBAIKAN: Mengganti kolom 'nama' menjadi 'nama_produk' pada query UPDATE
         $update = mysqli_query($conn, "UPDATE produk SET nama_produk = '$nama', kategori = '$kategori', harga = '$harga', stok = '$stok' WHERE id = '$id'");
         if ($update) {
             header("Location: stok.php?pesan=edit_sukses");
@@ -114,10 +99,10 @@ if (isset($_POST['edit_produk'])) {
     }
 }
 
-// 3. Quick Update Stok (Tambah/Kurang via Tombol Cepat)
+
 if (isset($_POST['quick_stok'])) {
     $id = $_POST['id_produk'];
-    $aksi = $_POST['aksi']; // 'tambah' atau 'kurang'
+    $aksi = $_POST['aksi']; 
 
     if ($is_mock) {
         foreach ($_SESSION['mock_produk_stok'] as &$p) {
@@ -131,7 +116,6 @@ if (isset($_POST['quick_stok'])) {
         exit();
     } else {
         $operator = ($aksi == 'tambah') ? "+ 1" : "- 1";
-        // Cegah nilai stok minus di database nyata
         if ($aksi == 'kurang') {
             $update = mysqli_query($conn, "UPDATE produk SET stok = CASE WHEN stok > 0 THEN stok - 1 ELSE 0 END WHERE id = '$id'");
         } else {
@@ -144,7 +128,6 @@ if (isset($_POST['quick_stok'])) {
     }
 }
 
-// 4. Hapus Produk
 if (isset($_POST['hapus_produk'])) {
     $id = $_POST['id_produk'];
 
@@ -434,7 +417,6 @@ if (isset($_POST['hapus_produk'])) {
             }
         });
 
-        // Pengendali Modal Tambah
         function openTambahModal() {
             document.getElementById('tambahModal').classList.remove('hidden');
         }
@@ -442,7 +424,6 @@ if (isset($_POST['hapus_produk'])) {
             document.getElementById('tambahModal').classList.add('hidden');
         }
 
-        // Pengendali Modal Edit
         function openEditModal(id, nama, kategori, harga, stok) {
             document.getElementById('edit_id').value = id;
             document.getElementById('edit_nama').value = nama;
@@ -455,7 +436,6 @@ if (isset($_POST['hapus_produk'])) {
             document.getElementById('editModal').classList.add('hidden');
         }
 
-        // Pengendali Modal Hapus
         function openHapusModal(id, nama) {
             document.getElementById('hapus_id').value = id;
             document.getElementById('hapus_nama_produk').innerText = nama;

@@ -24,7 +24,7 @@
 
     <h1 class="text-2xl mb-8 text-gray-700 tracking-tight">The Gift By Tia</h1>
     <?php if(isset($_GET['pesan']) && $_GET['pesan'] == "berhasil_regis"): ?>
-    <!-- Kotak Sukses Hijau -->
+
     <div class="bg-white p-4 rounded-xl shadow-md border-l-4 border-green-500 mb-6 flex items-center gap-3">
         <div class="bg-green-500 text-white w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs">✓</div>
         <div class="flex-1">

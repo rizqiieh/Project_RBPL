@@ -2,7 +2,6 @@
 session_start();
 include 'config.php';
 
-// Proteksi Halaman: Hanya Owner yang boleh masuk
 if (!isset($_SESSION['status']) || $_SESSION['status'] != "login" || $_SESSION['role'] != "Owner") {
     header("Location: login.php?pesan=belum_owner");
     exit();
@@ -11,17 +10,14 @@ if (!isset($_SESSION['status']) || $_SESSION['status'] != "login" || $_SESSION['
 $role = $_SESSION['role'];
 $username = $_SESSION['username'];
 
-// MUSNAHKAN DATA HANTU (Mock Data)
 if (isset($_SESSION['mock_ulasan'])) {
     unset($_SESSION['mock_ulasan']);
 }
 
-// PROSES PENYIMPANAN BALASAN KE DATABASE NYATA
 if (isset($_POST['kirim_balasan'])) {
     $id_ulasan = mysqli_real_escape_string($conn, $_POST['id_ulasan']);
     $balasan_teks = mysqli_real_escape_string($conn, $_POST['isi_balasan']);
 
-    // Jalankan query update ke tabel ulasan
     $update = mysqli_query($conn, "UPDATE ulasan SET balasan = '$balasan_teks' WHERE id = '$id_ulasan'");
     
     if ($update) {
@@ -32,7 +28,6 @@ if (isset($_POST['kirim_balasan'])) {
     exit();
 }
 
-// AMBIL DATA ULASAN DARI DATABASE
 $query_rating = mysqli_query($conn, "SELECT * FROM ulasan ORDER BY id DESC");
 $rating_data = [];
 $total_bintang = 0;
@@ -53,10 +48,9 @@ if ($query_rating && mysqli_num_rows($query_rating) > 0) {
     }
 }
 
-// Hitung Rata-Rata Rating Dinamis
 $rata_rata_rating = $jumlah_ulasan > 0 ? number_format($total_bintang / $jumlah_ulasan, 1) : '0.0';
 
-// --- DATA STATIS KINERJA TIM (Karena tidak ada tabel khusus untuk ini) ---
+
 $produksi_eval = [
     ['nama' => 'Sri Utami (Produksi 1)', 'selesai' => 28, 'kecepatan' => 'Sangat Cepat', 'error_rate' => '0%'],
     ['nama' => 'Bambang (Produksi 2)', 'selesai' => 22, 'kecepatan' => 'Cepat', 'error_rate' => '4%']
@@ -78,12 +72,10 @@ $kurir_eval = [
 </head>
 <body class="bg-[#FAF9F6] flex min-h-screen text-gray-800">
 
-    <!-- Memanggil Sidebar yang ramping -->
     <?php include 'sidebar.php'; ?>
 
     <div class="flex-1 flex flex-col min-w-0 h-screen overflow-y-auto">
         
-        <!-- Header Mobile Slim -->
         <header class="lg:hidden bg-white p-3 border-b flex justify-between items-center shadow-sm sticky top-0 z-30">
              <button id="hamburger-btn" class="p-2 text-[#8B4513]">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
@@ -99,7 +91,6 @@ $kurir_eval = [
                 <p class="text-xs text-gray-400">Evaluasi kepuasan pelanggan dan produktivitas kinerja tim operasional.</p>
             </div>
 
-            <!-- Toast Notification / Notifikasi Berhasil Balas -->
             <?php if (isset($_GET['pesan']) && $_GET['pesan'] == 'balasan_sukses'): ?>
                 <div class="bg-green-50 border border-green-100 p-4 rounded-2xl mb-8 flex items-center gap-3 animate-pulse">
                     <span class="text-green-500 text-lg">✓</span>
@@ -114,7 +105,6 @@ $kurir_eval = [
                 </div>
             <?php endif; ?>
 
-            <!-- Scorecard Kepuasan & Rating -->
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
                 <div class="bg-white p-6 rounded-3xl shadow-sm border border-gray-100 text-center">
                     <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-2">Rata-Rata Kepuasan</p>
@@ -136,7 +126,6 @@ $kurir_eval = [
                 </div>
             </div>
 
-            <!-- KINERJA OPERASIONAL TIM -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
                 <!-- Tim Produksi Card -->
                 <div class="bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
@@ -181,7 +170,6 @@ $kurir_eval = [
                 </div>
             </div>
 
-            <!-- SEKSI ULASAN & MASUKAN PELANGGAN -->
             <div class="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
                 <div class="p-5 border-b">
                     <h3 class="text-sm font-bold text-gray-800">Ulasan & Masukan Pelanggan</h3>
@@ -239,7 +227,6 @@ $kurir_eval = [
         </main>
     </div>
 
-    <!-- MODAL POPUP: BERIKAN BALASAN -->
     <div id="replyModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm transition-all">
         <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden border border-gray-100 animate-in fade-in zoom-in duration-200">
             <div class="p-6 border-b border-gray-50 flex justify-between items-center bg-[#FAF9F6]">
@@ -250,7 +237,7 @@ $kurir_eval = [
             </div>
             
             <form action="evaluasi.php" method="POST" class="p-6 space-y-4">
-                <!-- ID Ulasan Tersembunyi -->
+                <!-- ID Ulasa -->
                 <input type="hidden" name="id_ulasan" id="modal_id_ulasan">
 
                 <!-- Detail Ulasan Pelanggan -->
@@ -274,7 +261,6 @@ $kurir_eval = [
         </div>
     </div>
 
-    <!-- Script Hamburger & Modal -->
     <script>
         const btn = document.getElementById('hamburger-btn');
         const sidebar = document.getElementById('sidebar-main');
@@ -287,7 +273,7 @@ $kurir_eval = [
             }
         });
 
-        // Logika Pengoperasian Modal Balasan
+    
         function openReplyModal(id, nama, komentar) {
             document.getElementById('modal_id_ulasan').value = id;
             document.getElementById('modal_nama_pelanggan').innerText = 'Ulasan dari: ' + nama;

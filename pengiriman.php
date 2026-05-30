@@ -2,7 +2,6 @@
 session_start();
 include 'config.php';
 
-// Proteksi Halaman: Hanya Kurir, Admin, atau Owner yang boleh masuk
 if (!isset($_SESSION['status']) || $_SESSION['status'] != "login") {
     header("Location: login.php?pesan=belum_login");
     exit();
@@ -11,36 +10,28 @@ if (!isset($_SESSION['status']) || $_SESSION['status'] != "login") {
 $role = $_SESSION['role'];
 $username = $_SESSION['username'];
 
-// --- SISTEM AUTO-MIGRATION PINTAR ---
-// Memastikan kolom 'bukti_pengiriman' ada di tabel pesanan
 $check_bukti = mysqli_query($conn, "SHOW COLUMNS FROM `pesanan` LIKE 'bukti_pengiriman'");
 if (mysqli_num_rows($check_bukti) == 0) {
     mysqli_query($conn, "ALTER TABLE `pesanan` ADD COLUMN `bukti_pengiriman` VARCHAR(255) NULL");
 }
 
-// --- PROSES AKSI KURIR (UPLOAD BUKTI KIRIM) ---
 if (isset($_POST['upload_bukti_kirim'])) {
     $order_id = mysqli_real_escape_string($conn, $_POST['order_id']);
     
-    // Cek apakah kurir benar-benar memilih file foto
     if (isset($_FILES['bukti_file']) && $_FILES['bukti_file']['error'] === UPLOAD_ERR_OK) {
         $file_tmp = $_FILES['bukti_file']['tmp_name'];
         $file_name = $_FILES['bukti_file']['name'];
         $file_ext = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
         
-        // Buat nama file unik
         $new_filename = "kurir_" . $order_id . "_" . time() . "." . $file_ext;
         
-        // Pastikan folder uploads ada
         $upload_dir = __DIR__ . '/uploads/'; 
         if (!is_dir($upload_dir)) {
             mkdir($upload_dir, 0777, true);
         }
         
-        // Pindahkan foto dan update database
+
         if (move_uploaded_file($file_tmp, $upload_dir . $new_filename)) {
-            // Ubah status operasional agar hilang dari antrean kurir, 
-            // tapi status pelanggan tetap 'Dikirim' sampai pelanggan klik Diterima
             mysqli_query($conn, "UPDATE pesanan SET status_proses = 'Paket Terkirim', bukti_pengiriman = '$new_filename' WHERE id = '$order_id'");
             header("Location: pengiriman.php?pesan=kirim_sukses");
             exit();
@@ -52,9 +43,6 @@ if (isset($_POST['upload_bukti_kirim'])) {
     }
 }
 
-// --- AMBIL DATA ANTREAN PENGIRIMAN ---
-// Kurir hanya melihat pesanan yang statusnya 'Dikirim' (dari pelanggan) 
-// DAN status_prosesnya masih 'Selesai Diproduksi' (belum diantar kurir)
 $query_kirim = mysqli_query($conn, "SELECT pesanan.*, produk.nama_produk 
                                     FROM pesanan 
                                     LEFT JOIN produk ON pesanan.produk_id = produk.id 
@@ -80,11 +68,11 @@ $total_antrean = count($antrean_list);
 </head>
 <body class="bg-[#FAF9F6] flex min-h-screen text-gray-800">
 
-    <!-- Memanggil Sidebar -->
+  
     <?php include 'sidebar.php'; ?>
 
     <div class="flex-1 flex flex-col min-w-0 h-screen overflow-y-auto">
-        <!-- Header Mobile -->
+  
         <header class="lg:hidden bg-white p-3 border-b flex justify-between items-center shadow-sm sticky top-0 z-30">
              <button id="hamburger-btn" class="p-2 text-[#8B4513]">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
@@ -94,13 +82,13 @@ $total_antrean = count($antrean_list);
         </header>
 
         <main class="p-5 lg:p-10 w-full max-w-3xl mx-auto">
-            <!-- Judul Halaman -->
+           
             <div class="mb-8">
                 <h1 class="text-xl lg:text-2xl font-bold text-gray-800">Input Bukti Kirim</h1>
                 <p class="text-xs text-gray-400 mt-1">Atur pengiriman kado dan dokumentasikan bukti paket tiba di lokasi pelanggan.</p>
             </div>
 
-            <!-- Notifikasi Sukses -->
+           
             <?php if (isset($_GET['pesan']) && $_GET['pesan'] == 'kirim_sukses'): ?>
                 <div class="bg-green-50 border border-green-100 p-4 rounded-2xl mb-6 flex items-center gap-3">
                     <span class="text-green-500 font-bold">✓</span>
@@ -108,7 +96,7 @@ $total_antrean = count($antrean_list);
                 </div>
             <?php endif; ?>
 
-            <!-- Header Antrean -->
+          
             <div class="flex justify-between items-center mb-4 px-2">
                 <h3 class="text-sm font-bold text-gray-800">Antrean Pengiriman Paket</h3>
                 <span class="px-3 py-1 bg-amber-50 text-[#8B4513] font-bold text-[10px] rounded-full">
@@ -116,7 +104,7 @@ $total_antrean = count($antrean_list);
                 </span>
             </div>
 
-            <!-- Daftar Paket (Sesuai Desain Figma) -->
+          
             <div class="space-y-4">
                 <?php if ($total_antrean > 0): ?>
                     <?php foreach ($antrean_list as $row): ?>
@@ -161,7 +149,6 @@ $total_antrean = count($antrean_list);
         </main>
     </div>
 
-    <!-- MODAL: UPLOAD BUKTI KIRIM (FOTO DI DEPAN PINTU/PENERIMA) -->
     <div id="kirimModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
         <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl p-6">
             <div class="flex justify-between items-center mb-4">
@@ -171,7 +158,7 @@ $total_antrean = count($antrean_list);
             
             <div class="bg-orange-50 p-3 rounded-xl mb-4 border border-orange-100 text-xs text-[#8B4513]">
                 <p>Penerima: <strong id="modal_penerima">-</strong></p>
-                <p class="mt-1 line-clamp-2">📍 <span id="modal_alamat">-</span></p>
+                <p class="mt-1 line-clamp-2"> <span id="modal_alamat">-</span></p>
             </div>
 
             <form action="pengiriman.php" method="POST" enctype="multipart/form-data">
@@ -192,7 +179,6 @@ $total_antrean = count($antrean_list);
         </div>
     </div>
 
-    <!-- Script Kontrol -->
     <script>
         const btn = document.getElementById('hamburger-btn');
         const sidebar = document.getElementById('sidebar-main');

@@ -2,7 +2,6 @@
 session_start();
 include 'config.php';
 
-// Proteksi Halaman: Hanya Pelanggan yang sudah login yang bisa masuk
 if (!isset($_SESSION['status']) || $_SESSION['status'] != "login") {
     header("Location: login.php?pesan=belum_login");
     exit();
@@ -11,13 +10,12 @@ if (!isset($_SESSION['status']) || $_SESSION['status'] != "login") {
 $user_id = isset($_SESSION['user_id']) ? $_SESSION['user_id'] : (isset($_SESSION['id']) ? $_SESSION['id'] : 7);
 $nama_user = $_SESSION['username'] ?? 'Pelanggan';
 
-// --- SISTEM AUTO-MIGRATION PINTAR ---
-// 1. Memastikan kolom 'reviewed' ada di tabel pesanan
+
 $check_reviewed = mysqli_query($conn, "SHOW COLUMNS FROM `pesanan` LIKE 'reviewed'");
 if (mysqli_num_rows($check_reviewed) == 0) {
     mysqli_query($conn, "ALTER TABLE `pesanan` ADD COLUMN `reviewed` TINYINT(1) DEFAULT 0");
 }
-// 2. Memastikan tabel 'ulasan' sudah ada
+
 mysqli_query($conn, "CREATE TABLE IF NOT EXISTS `ulasan` (
     `id` INT AUTO_INCREMENT PRIMARY KEY,
     `pesanan_id` VARCHAR(50),
@@ -28,13 +26,10 @@ mysqli_query($conn, "CREATE TABLE IF NOT EXISTS `ulasan` (
     `balasan` TEXT
 )");
 
-// --- PROSES AKSI PELANGGAN ---
 
-// A. Proses Upload Bukti Pembayaran
 if (isset($_POST['upload_bukti'])) {
     $order_id = mysqli_real_escape_string($conn, $_POST['order_id']);
     
-    // Cek apakah pelanggan benar-benar memilih file
     if (isset($_FILES['bukti_file']) && $_FILES['bukti_file']['error'] === UPLOAD_ERR_OK) {
         $file_tmp = $_FILES['bukti_file']['tmp_name'];
         $file_name = $_FILES['bukti_file']['name'];
@@ -42,20 +37,17 @@ if (isset($_POST['upload_bukti'])) {
         
         $new_filename = "bukti_" . $order_id . "_" . time() . "." . $file_ext;
         
-        // JURUS OTOMATIS: Gunakan path absolut & buat folder jika belum ada
         $upload_dir = __DIR__ . '/uploads/'; 
         
         if (!is_dir($upload_dir)) {
-            mkdir($upload_dir, 0777, true); // Sistem otomatis membuat folder 'uploads'
+            mkdir($upload_dir, 0777, true); 
         }
         
-        // Proses pindahkan foto
         if (move_uploaded_file($file_tmp, $upload_dir . $new_filename)) {
             mysqli_query($conn, "UPDATE pesanan SET status = 'Menunggu Verifikasi', bukti_pembayaran = '$new_filename' WHERE id = '$order_id'");
             header("Location: my_orders.php?pesan=bukti_sukses");
             exit();
         } else {
-            // Jika masih gagal, biasanya karena file terlalu besar melebihi limit XAMPP
             echo "<script>alert('Sistem menolak file. Coba gunakan gambar dengan ukuran lebih kecil (di bawah 2MB).');</script>";
         }
     } else {
@@ -63,7 +55,6 @@ if (isset($_POST['upload_bukti'])) {
     }
 }
 
-// B. Proses Konfirmasi Pesanan Diterima
 if (isset($_POST['pesanan_diterima'])) {
     $order_id = mysqli_real_escape_string($conn, $_POST['order_id']);
     mysqli_query($conn, "UPDATE pesanan SET status = 'Selesai' WHERE id = '$order_id'");
@@ -71,26 +62,22 @@ if (isset($_POST['pesanan_diterima'])) {
     exit();
 }
 
-// C. Proses Kirim Ulasan
 if (isset($_POST['kirim_ulasan'])) {
     $order_id = mysqli_real_escape_string($conn, $_POST['order_id']);
     $rating = (int)$_POST['rating'];
     $komentar = mysqli_real_escape_string($conn, $_POST['komentar']);
     $tanggal = date('Y-m-d');
 
-    // Insert ke tabel ulasan
     $insert_ulasan = mysqli_query($conn, "INSERT INTO ulasan (pesanan_id, nama_pelanggan, tanggal, rating, ulasan) 
                                           VALUES ('$order_id', '$nama_user', '$tanggal', '$rating', '$komentar')");
     
     if ($insert_ulasan) {
-        // Tandai pesanan ini sudah di-review
         mysqli_query($conn, "UPDATE pesanan SET reviewed = 1 WHERE id = '$order_id'");
         header("Location: my_orders.php?pesan=ulasan_sukses");
     }
     exit();
 }
 
-// AMBIL DATA PESANAN MILIK USER INI
 $query_pesanan = mysqli_query($conn, "SELECT pesanan.*, produk.nama_produk 
                                       FROM pesanan 
                                       JOIN produk ON pesanan.produk_id = produk.id 
@@ -294,7 +281,6 @@ if ($query_pesanan) {
             }
         });
 
-        // Kontrol Modal
         function closeModals() {
             document.getElementById('buktiModal').classList.add('hidden');
             document.getElementById('diterimaModal').classList.add('hidden');
